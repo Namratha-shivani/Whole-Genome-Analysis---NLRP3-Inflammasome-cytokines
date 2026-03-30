@@ -1,0 +1,104 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+```{r}
+library(tidyverse)
+library(ggpubr)
+```
+
+```{r}
+df_binned_IL.6 <- readRDS("data/AF_vs_beta_IL.6.rds")
+df_binned_IL.1b <- readRDS("data/AF_vs_beta_IL.1b.rds")
+df_binned_IL.18 <- readRDS("data/AF_vs_beta_IL.18.rds")
+```
+
+
+```{r, fig.width=10, fig.height=12}
+nbins <- n_distinct(df_binned_IL.1b$AF_bin_afr)
+labels <- rep("", nbins)
+labels[1] <- "0.01"
+labels[30] <- "0.50"
+labels[60] <- "0.99"
+
+p1 <- df_binned_IL.6 %>%
+  filter(bin_count >= 300) %>%
+  ggplot(aes(x = AF_bin_afr, y = AF_bin_eur, fill = beta_means_afr)) +
+  geom_tile() +
+  scale_fill_gradient2(low = "blue", mid = "white", high = "red", na.value = NA, limits = c(-0.04, 0.04)) +
+  scale_x_discrete("Allele Frequency in AFR", labels = labels) +
+  scale_y_discrete("Allele Frequency in EUR", labels = labels) +
+  ylab("Allele Frequency in EUR") +
+  labs(fill = expression("Mean SNP effect on Il-6 in AFR")) +
+  theme_pubr() +
+  theme(axis.title.x = element_blank(), 
+        plot.margin = margin(r = 8))
+
+p2 <- df_binned_IL.6 %>%
+  filter(bin_count >= 300) %>%
+  ggplot(aes(x = AF_bin_afr, y = AF_bin_eur, fill = beta_means_eur)) +
+  geom_tile() +
+  scale_fill_gradient2(low = "blue", mid = "white", high = "red", na.value = NA, limits = c(-0.04, 0.04)) +
+  scale_x_discrete("Allele Frequency in AFR", labels = labels) +
+  scale_y_discrete("Allele Frequency in EUR", labels = labels) +
+  labs(fill = expression("Mean SNP effect on Il-6 in EUR")) +
+  theme_pubr() +
+  theme(axis.title.x = element_blank(),
+        axis.title.y = element_blank(), 
+        plot.margin = margin(r = 8))
+
+p3 <- df_binned_IL.1b %>%
+  filter(bin_count >= 300) %>%
+  ggplot(aes(x = AF_bin_afr, y = AF_bin_eur, fill = beta_means_afr)) +
+  geom_tile() +
+  scale_fill_gradient2(low = "blue", mid = "white", high = "red", na.value = NA, limits = c(-0.04, 0.04)) +
+  scale_x_discrete("Allele Frequency in AFR", labels = labels) +
+  scale_y_discrete("Allele Frequency in EUR", labels = labels) +
+  ylab("Allele Frequency in EUR") +
+  labs(fill = expression("Mean SNP effect on Il-1" *beta * " in AFR")) +
+  theme_pubr() +
+  theme(axis.title.x = element_blank(), 
+        plot.margin = margin(r = 8))
+
+p4 <- df_binned_IL.1b %>%
+  filter(bin_count >= 300) %>%
+  ggplot(aes(x = AF_bin_afr, y = AF_bin_eur, fill = beta_means_eur)) +
+  geom_tile() +
+  scale_fill_gradient2(low = "blue", mid = "white", high = "red", na.value = NA, limits = c(-0.04, 0.04)) +
+  scale_x_discrete("Allele Frequency in AFR", labels = labels) +
+  scale_y_discrete("Allele Frequency in EUR", labels = labels) +
+  labs(fill = expression("Mean SNP effect on Il-1" * beta * " in EUR")) +
+  theme_pubr() +
+  theme(axis.title.x = element_blank(),
+        axis.title.y = element_blank(), 
+        plot.margin = margin(r = 8))
+
+p5 <- df_binned_IL.18 %>%
+  filter(bin_count >= 300) %>%
+  ggplot(aes(x = AF_bin_afr, y = AF_bin_eur, fill = beta_means_afr)) +
+  geom_tile() +
+  scale_fill_gradient2(low = "blue", mid = "white", high = "red", na.value = NA, limits = c(-0.04, 0.04)) +
+  scale_x_discrete("Allele Frequency in AFR", labels = labels) +
+  scale_y_discrete("Allele Frequency in EUR", labels = labels) +
+  ylab("Allele Frequency in EUR") +
+  labs(fill = expression("Mean SNP effect on Il-18 in AFR")) +
+  theme_pubr() + 
+  theme(plot.margin = margin(r = 8))
+
+p6 <- df_binned_IL.18 %>%
+  filter(bin_count >= 300) %>%
+  ggplot(aes(x = AF_bin_afr, y = AF_bin_eur, fill = beta_means_eur)) +
+  geom_tile() +
+  scale_fill_gradient2(low = "blue", mid = "white", high = "red", na.value = NA, limits = c(-0.04, 0.04)) +
+  scale_x_discrete("Allele Frequency in AFR", labels = labels) +
+  scale_y_discrete("Allele Frequency in EUR", labels = labels) +
+  labs(fill = expression("Mean SNP effect on Il-18 in EUR")) +
+  theme_pubr() +
+  theme(axis.title.y = element_blank(), 
+        plot.margin = margin(r = 8))
+
+ggarrange(p2, p1, p4, p3, p6, p5,
+          nrow = 3, ncol = 2)
+```
+
