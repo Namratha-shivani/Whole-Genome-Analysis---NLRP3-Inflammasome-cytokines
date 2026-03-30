@@ -8,12 +8,15 @@ R and shell scripts for running genome-wide association studies (GWAS), rare var
   
   | Script | Description |
   |---|---|
+  | `descriptive_figures.Rmd` | cohort descriptive figures |
   | `gmmat_gwas.R` | Genome-wide score test across all variants using `glmmkin` + `glmm.score` |
   | `gmmat_wald.R` | Targeted Wald test on a pre-specified SNP list using `glmmkin` + `glmm.wald` |
   | `smmat.R` | Gene-based rare variant aggregation tests using `glmmkin` + `SMMAT` (O and E tests) |
   | `run_grex.sh` | Predicts genetically regulated gene expression (GReX) per tissue using PrediXcan |
   | `gmmat_twas.R` | TWAS score test against PrediXcan-predicted expression using `glmmkin` + `glmm.score` |
   | `MR_analysis.R` | Full MR pipeline: two-sample MR (IVW, MR Egger, Weighted Median), single-SNP scatter plots, MR-PRESSO, heterogeneity and pleiotropy tests |
+  | `stratification_heatmap.Rmd` | Population stratification analysis to evaluate inverse trends in AFR population |
+  
   
   All GWAS/TWAS/SMMAT scripts fit a null GLMM that accounts for population structure and cryptic relatedness via a genomic relatedness matrix (GRM). MR scripts depend on harmonised data objects produced by `mr_analysis.R`.
 
