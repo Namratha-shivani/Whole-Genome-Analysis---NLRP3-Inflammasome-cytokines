@@ -1,0 +1,357 @@
+---
+title: "WGS Descriptive Tables and Figures"
+output: html_document
+---
+
+```{r}
+library(tidyverse)
+```
+
+```{r}
+theme_set(ggpubr::theme_pubr())
+
+
+# make table for pretty names/labels and to fix the order of results
+VE_NAMES = tribble(
+    ~VE_type,           ~SHORT_NAME,   ~LONG_NAME,                             ~FULL_NAME,
+    "VE_000_ANY",       "ANY",         "Any Vascular Event (Cases)",           "CASE",
+    "VE_655_MI",        "MI",          "Myocardial Infarction (MI)",           "655-MYOCARDIAL INFARCTION",
+    "VE_652_CAD_NO_MI", "CAD",         "Coronary Artery Disease (CAD)",        "652-CORONARY ARTERY DISEASE WITHOUT MI",
+    "VE_144_PE",        "PE",          "Pulmonary Embolism (PE)",              "144-PULMONARY EMBOLISM",
+    "VE_653_DVT",       "DVT",         "Deep Vein Thrombosis (DVT)",           "653-DEEP VEIN THROMBOSIS",
+    "VE_659_PAD",       "PAD",         "Peripheral Artery Disease (PAD)",      "659-PERIPHERAL ARTERY DISEASE",
+    "VE_651_CVA",       "CVA",         "Cerebrovascular Accident (CVA)",       "651-CEREBROVASCULAR DISEASE (INCL ISCH & HEM STROKE, VBI, ETC.)",
+    "VE_000_ATH",       "ATH",         "Atherosclerosis Composite (ATH)",      "ATHEROSCLEROSIS COMPOSITE",
+    "VE_000_LUNG",      "LUNG",        "Lung-Based Composite (LUNG)",          "LUNG-BASED COMPOSITE",
+    "VE_000_NONE",      "Cohort",      "Controls (Cohort)",                    "CONTROL") %>%
+    # fix box plot order to row order
+    mutate(across(everything(), ~factor(.x, levels = .x)))
+
+pretty_cytokines = tibble::tribble(
+    ~cytokine,       ~prettyname, ~DetectionLimit, # (pg/mL)
+    "Fractalkine", "Fractalkine",             102,
+    "I.TAC",       "I-TAC",                   1.5,
+    "IFNg",        "IFN-γ",                   1.7,
+    "IL.10",       "IL-10",                  0.14,
+    "IL.15",       "IL-15",                  0.82,
+    "IL.18",       "IL-18",                   0.5,
+    "IL.1b",       "IL-1β",                  0.15,
+    "IL.27",       "IL-27",                   9.6,
+    "IL.29.IFN.L", "IFN-λ",                   1.2,
+    "IL.6",        "IL-6",                   0.33,
+    "IL.7",        "IL-7",                    1.5,
+    "IL.8",        "IL-8",                   0.15,
+    "IL.9",        "IL-9",                   0.14,
+    "IP.10",       "IP-10",                  0.49,
+    "MCP.3",       "MCP-3",                  0.79,
+    "MIP.1a",      "MIP-1α",                  7.7,
+    "MIP.3a",      "MIP-3α",                  1.8,
+    "TGF.b1",      "TGF-β1",                  9.1,
+    "TGF.b2",      "TGF-β2",                  2.5,
+    "TNFa",        "TNF-α",                  0.51,
+    # Omitted in Batch Correction
+    "GM.CSF",      "GM-CSF",                 0.12,
+    "IFN.a2a",     "IFN-α2a",                   4,
+    "IFN.b",       "IFN-β",                   3.1,
+    "IL.12p70",    "IL-12p70",               0.69,
+    "IL.17A",      "IL-17A",                  2.1,
+    "IL.2",        "IL-2",                    0.7,
+    "IL.21",       "IL-21",                   1.2,
+    "IL.22",       "IL-22",                   0.13,
+    "IL.23",       "IL-23",                   1.4,
+    "IL.33",       "IL-33",                   0.59,
+    "IL.4",        "IL-4",                   0.076,
+    "SDF.1a",      "SDF-1α",                   280,
+    "TGF.b3",      "TGF-β3",                   1.4
+)
+
+WGS_cytokines <- c("IL-6", "IL-1β", "IL-18")
+
+tidy.regTermTestLRT = function(x, digits = 2, ...) {
+    tibble(
+        term = paste(x$test.terms, collapse = " + "),
+        F.statistic = x$chisq,
+        df1.vec = paste(signif(rep(1, length(x$lambda)), digits = digits), collapse = ", "),
+        a.vec = paste(round(x$lambda, digits = digits), collapse = ", "),
+        df2 = x$ddf,
+        p.value = x$p
+    )
+}
+```
+
+
+```{r}
+#dataframe for participants with vascular events prior to or within 12 months of the plasma sample
+df_base_noprior <- read_csv("participants_no_prior_VE.csv")
+
+#dataframes for AFR and EUR individuals used
+df_base_noprior_EUR <- df_base_noprior |>
+  inner_join(read_csv("EUR_MR_samples.csv"), by = join_by(ID))
+
+df_base_noprior_AFR <- df_base_noprior |>
+  inner_join(read_csv("AFR_MR_samples.csv"), by = join_by(ID))
+```
+
+
+```{r}
+#number of cases and controls
+
+print("No prior VEs")
+df_base_noprior %>%
+  nrow() %>%
+  paste0("Total: ", .) %>%
+  print()
+df_base_noprior %>%
+  filter(!VE_ANALYSIS_ANY) %>%
+  nrow() %>%
+  paste0("No VE: ", .) %>%
+  print()
+df_base_noprior %>%
+  filter(VE_ANALYSIS_ANY) %>%
+  nrow() %>%
+  paste0("Any VE: ", .) %>%
+  print()
+
+df_base_noprior %>%
+  filter(!VE_ANALYSIS_ATH) %>%
+  nrow() %>%
+  paste0("No ASCVD: ", .) %>%
+  print()
+df_base_noprior %>%
+  filter(VE_ANALYSIS_ATH) %>%
+  nrow() %>%
+  paste0("ASCVD: ", .) %>%
+  print()
+
+#EUR
+print("EUR")
+df_base_noprior_EUR %>%
+  nrow() %>%
+  paste0("Total: ", .) %>%
+  print()
+df_base_noprior_EUR %>%
+  filter(!VE_ANALYSIS_ANY) %>%
+  nrow() %>%
+  paste0("No VE: ", .) %>%
+  print()
+df_base_noprior_EUR %>%
+  filter(VE_ANALYSIS_ANY) %>%
+  nrow() %>%
+  paste0("Any VE: ", .) %>%
+  print()
+
+df_base_noprior_EUR %>%
+  filter(!VE_ANALYSIS_ATH) %>%
+  nrow() %>%
+  paste0("No ASCVD: ", .) %>%
+  print()
+df_base_noprior %>%
+  filter(VE_ANALYSIS_ATH) %>%
+  filter(RACE_ETHNICITY == "Caucasian") %>%
+  nrow() %>%
+  paste0("ASCVD: ", .) %>%
+  print()
+
+#AFR
+print("AFR")
+df_base_noprior_AFR %>%
+  nrow() %>%
+  paste0("Total: ", .) %>%
+  print()
+df_base_noprior_AFR %>%
+  filter(!VE_ANALYSIS_ANY) %>%
+  nrow() %>%
+  paste0("No VE: ", .) %>%
+  print()
+df_base_noprior_AFR %>%
+  filter(VE_ANALYSIS_ANY) %>%
+  nrow() %>%
+  paste0("Any VE: ", .) %>%
+  print()
+
+df_base_noprior_AFR %>%
+  filter(!VE_ANALYSIS_ATH) %>%
+  nrow() %>%
+  paste0("No ASCVD: ", .) %>%
+  print()
+df_base_noprior_AFR %>%
+  filter(VE_ANALYSIS_ATH) %>%
+  nrow() %>%
+  paste0("ASCVD: ", .) %>%
+  print()
+```
+
+
+```{r demographics table no prior VE}
+finalfit::summary_factorlist(df_base_noprior, dependent = "VE_ANALYSIS_ATH", 
+                             explanatory = c("AGE_DOC_POS", "RACE_ETHNICITY", "GENDER", # demographics
+                                             "PRE_ART_VB_COPIES", "NADIR_CD4", "TIMING_OF_ARTi",  # HIV
+                                             "HYPERLIPIDEMIA", "HYPERTENSION", "DIABETES", "FAMILY_HISTORY_ANY", # comorbidities
+                                             "CURRENT_SMOKE", "EVER_SMOKE", "CURRENT_DRINK", "EVER_DRINK"), # life style
+                             cont = "median", # sets hypothesis test to Kruskal-Wallis / Mann-Whitney
+                             p = FALSE, p_cat = "fisher",  
+                             add_col_totals = TRUE,
+                             total_col = TRUE) |>
+    relocate(`FALSE`, .after = `TRUE`) |>
+    knitr::kable()
+
+finalfit::summary_factorlist(df_base_noprior, dependent = "VE_ANALYSIS_ANY", 
+                             explanatory = c("AGE_DOC_POS", "RACE_ETHNICITY", "GENDER", # demographics
+                                             "PRE_ART_VB_COPIES", "NADIR_CD4", "TIMING_OF_ARTi",  # HIV
+                                             "HYPERLIPIDEMIA", "HYPERTENSION", "DIABETES", "FAMILY_HISTORY_ANY", # comorbidities
+                                             "CURRENT_SMOKE", "EVER_SMOKE", "CURRENT_DRINK", "EVER_DRINK"), # life style
+                             cont = "median", # sets hypothesis test to Kruskal-Wallis / Mann-Whitney
+                             p = FALSE, p_cat = "fisher",  
+                             add_col_totals = TRUE,
+                             total_col = TRUE) |>
+    relocate(`FALSE`, .after = `TRUE`) |>
+    knitr::kable()
+```
+
+```{r demographic comparisons: Age, Race, Sex, fig.width=12, fig.height=7.5 }
+top_margin <- 12
+bot_margin <- 5
+ggpubr::ggarrange(
+    df_base_noprior |>
+        mutate(cohort = case_when(
+            VE_ANALYSIS_ANY ~ "Any VE (Case)",
+            .default = "Control"
+        )) |>
+        mutate(cohort = factor(cohort, levels = c("Any VE (Case)", "Control"))) |>
+        ggplot(aes(x = AGE_AT_PLASMA_SAMPLE)) +
+        geom_density(aes(color = cohort, fill = cohort), alpha = 0.3) +
+        scale_x_continuous(name = "Age at Plasma Sample (Years)") +
+        scale_y_continuous(name = "Density") +
+        scale_color_manual(name = NULL, values = c("Any VE (Case)" = "#925E9FFF", "Control" = "grey")) +
+        scale_fill_manual(name = NULL, values = c("Any VE (Case)" = "#925E9FFF", "Control" = "grey")) +
+        theme(plot.margin = margin(t = top_margin, b = bot_margin)),
+    df_base_noprior |>
+        mutate(cohort = case_when(
+            VE_ANALYSIS_ANY ~ "Any VE (Case)",
+            .default = "Control"
+        )) |>
+        mutate(cohort = factor(cohort, levels = c("Any VE (Case)", "Control"))) |>
+        ggplot(aes(x = FOLLOW_UP_YEARS)) +
+        geom_density(aes(color = cohort, fill = cohort), alpha = 0.3) +
+        scale_x_continuous(name = "Years from Plasma Sample to Endpoint (Event or Censoring)") +
+        scale_y_continuous(name = "Density") +
+        scale_color_manual(name = NULL, values = c("Any VE (Case)" = "#925E9FFF", "Control" = "grey")) +
+        scale_fill_manual(name = NULL, values = c("Any VE (Case)" = "#925E9FFF", "Control" = "grey")) +
+        theme(plot.margin = margin(t = top_margin, b = bot_margin)),
+    df_base_noprior |>
+        mutate(GENDER = factor(GENDER, levels = c("Male", "Female"))) |>
+        mutate(cohort = ifelse(VE_ANALYSIS_ANY, "Case", "Control")) |>
+        ggplot(aes(y = cohort, fill = GENDER)) +
+        geom_bar(position = "fill") +
+        scale_x_continuous(name = "Percent (%)", labels = scales::percent_format()) +
+        scale_y_discrete(name = NULL, limits = c("Control", "Case")) +
+        scale_fill_viridis_d(name = "Sex") +
+        theme(plot.margin = margin(t = top_margin)),
+    df_base_noprior |>
+        mutate(RACE_ETHNICITY = ifelse(RACE_ETHNICITY == "Native American/Alaskan Native", "Native American", RACE_ETHNICITY)) |>
+        mutate(RACE_ETHNICITY = ifelse(RACE_ETHNICITY == "Hispanic/Puerto Rican/Mexican", "Hispanic", RACE_ETHNICITY)) |>
+        mutate(RACE_ETHNICITY = factor(RACE_ETHNICITY, levels = c("Caucasian", "African American", "Hispanic", "Asian/Pacific Islander", "Other", "Native American"))) |>
+        mutate(cohort = ifelse(VE_ANALYSIS_ANY, "Case", "Control")) |>
+        ggplot(aes(y = cohort, fill = RACE_ETHNICITY)) +
+        geom_bar(position = "fill") +
+        scale_x_continuous(name = "Percent (%)", labels = scales::percent_format()) +
+        scale_y_discrete(name = NULL, limits = c("Control", "Case")) +
+        scale_fill_viridis_d(name = "Ethnicity") +
+        theme(plot.margin = margin(t = top_margin)),
+    ncol = 2, 
+    nrow = 2,
+    labels = c("A. Age distribution (years)", "B. Follow-up time(years)", "C. Sex distribution (% male)", "D. Race/ethnicity distribution (%)"),
+    label.x = 0,
+    hjust = 0,
+    vjust = 1,
+    heights = c(2, 1)
+)
+```
+
+```{r cytokine missingness rates among cytokine samples in study}
+read_csv("cytokine_missingness.csv") |>
+    mutate(Assay = factor(Assay, levels = c("IL.6", "IL.1b", "IL.18"), labels = c("IL-6", "IL-1β", "IL-18"))) |>
+    arrange(Assay) |>
+    knitr::kable(col.names = c("Cytokine", "Limit of Detection (pg/mL)", "Percent Detectable (%)", "Percent Quantifiable (%)", "Coefficient of Variation (%)"), digits = 2)
+```
+
+### Marginal Plate/Batch-Effect
+
+```{r cytokine plate-effect demostration with standards, fig.height=3.5, fig.width=7.5}
+read_csv("cytokine_standards.csv") |>
+    mutate(Assay = factor(Assay, levels = c("IL-6", "IL-1β", "IL-18"))) |>
+    ggplot(aes(x = Calc_Concentration, y = Signal)) +
+    facet_wrap(~ Assay, ncol = 3) +
+    geom_line(aes(colour = outlier_plate, group = plate_name)) +
+    scale_x_log10(name = "Estimated Concentration (pg/mL)") +
+    scale_y_log10(name = "Observed Signal") +
+    scale_color_manual(name = "Standards From", values = c("Typical Plate" = "#42B540FF", "Outlier Plate" = "black")) +
+    theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1))
+```
+
+
+```{r plate effect before and after batch correction, fig.height=3.5, fig.width=7.5}
+read_csv("cytokine_raw.csv") |>
+    mutate(Assay = factor(Assay, levels = c("IL-6", "IL-1β", "IL-18"))) |>
+    ggplot(aes(x = Calc_Concentration, colour = outlier_plate)) +
+    facet_wrap(~Assay, scales = "free_y", ncol = 4) +
+    geom_density(aes(group = plate_name)) +
+    scale_x_log10(name = "Concentration (pg/mL)") +
+    scale_y_continuous(name = "Density") +
+    scale_color_manual(name = "Observations From", values = c("Typical Plate" = "#42B540FF", "Outlier Plate" = "black")) +
+    theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1))
+
+read_csv("cytokine_bc.csv") |>
+    mutate(Assay = factor(Assay, levels = c("IL-6", "IL-1β", "IL-18"))) |>
+    ggplot(aes(x = Calc_Concentration, colour = outlier_plate)) +
+    facet_wrap(~Assay, scales = "free_y", ncol = 4) +
+    geom_density(aes(group = plate_name)) +
+    scale_x_log10(name = "Concentration (pg/mL)") +
+    scale_y_continuous(name = "Density") +
+    scale_color_manual(name = "Observations From", values = c("Typical Plate" = "#42B540FF", "Outlier Plate" = "black")) +
+    theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1))
+```
+
+```{r disaggregated outcomes boxplots from batch corrected cytokines - IL-18 or IP-10, fig.width=8, fig.height=4.1}
+cytokines = c("IL.6", "IL.1b", "IL.18")
+
+for(i in seq_along(cytokines)){
+  cyto <- cytokines[i]
+  
+  cyto_df = df_base_noprior %>%
+    select(ID, VE_CODE, all_of(cyto)) %>% 
+    separate_longer_delim(cols = VE_CODE, delim = " + ") %>%
+    mutate(VE_CODE = case_match(VE_CODE,
+                                "144-PULMONARY EMBOLISM" ~ "PE",
+                                "651-CEREBROVASCULAR DISEASE (INCL ISCH & HEM STROKE, VBI, ETC.)" ~ "CVA",
+                                "652-CORONARY ARTERY DISEASE WITHOUT MI" ~ "CAD",
+                                "653-DEEP VEIN THROMBOSIS" ~ "DVT",
+                                "655-MYOCARDIAL INFARCTION" ~ "MI",
+                                "659-PERIPHERAL ARTERY DISEASE" ~ "PAD",
+                                .default = "None"
+    )) %>%
+    mutate(VE_CODE = factor(VE_CODE, levels = c("None", "CAD", "MI", "CVA", "PAD", "DVT", "PE"))) %>%
+    mutate(VE_GROUP = case_match(VE_CODE, c("CAD", "MI", "CVA", "PAD") ~ "Atherosclerotic Cardiovascular Disease (ASCVD)", c("DVT", "PE") ~ "Venous Thrombotic Event (VTE)", "None" ~ "Control"))
+
+  xnames_df = cyto_df %>%
+    inner_join(count(., VE_CODE), by = join_by(VE_CODE)) %>%
+    distinct(VE_CODE, n) %>%
+    arrange(VE_CODE) %>%
+    mutate(xname = factor(paste0(VE_CODE, "\n(N = ", n, ")"), levels = paste0(VE_CODE, "\n(N = ", n, ")"))) %>%
+    arrange(xname)
+
+  p <- cyto_df %>%
+    inner_join(xnames_df, by = join_by(VE_CODE)) %>%
+    ggplot(aes(x = xname, y = get(cyto), color = VE_GROUP)) +
+    geom_boxplot() +
+    ggpubr::geom_pwc(ref.group = xnames_df[xnames_df$VE_CODE == "None", "xname"], stack = TRUE, step.increase = 0, label = "p = {p}") +
+    geom_hline(yintercept = median(df_base_noprior %>% filter(!VE_ANALYSIS_ANY) %>% pull(get(cyto)) %>% median(na.rm = TRUE)), color = "grey", linetype = "dashed") +
+    scale_x_discrete(name = "Incidence Vascular Event Diagnosis") +
+    scale_y_log10(name = paste(pretty_cytokines$prettyname[pretty_cytokines$cytokine == cyto], "Concentration (pg/mL)")) +
+    scale_color_manual(name = "Outcome", limits = c("Control", "Atherosclerotic Cardiovascular Disease (ASCVD)", "Venous Thrombotic Event (VTE)"), values = c("grey", "#ED0000FF", "#00468BFF"))
+
+  plot(p)
+}
+
+```
+
